@@ -2,6 +2,7 @@
 
 import Reveal from '@/components/bits/Reveal';
 import SpotlightCard from '@/components/bits/SpotlightCard';
+import PixReceipt from './PixReceipt';
 import SectionHeading from './SectionHeading';
 
 const STEPS = [
@@ -54,6 +55,28 @@ export default function HowItWorks() {
             </Reveal>
           ))}
         </div>
+
+        {/* What the integration actually reads — the receipt makes step 02 concrete */}
+        <Reveal delay={0.24}>
+          <div className="mt-12 grid gap-8 md:grid-cols-2 md:items-center">
+            <div className="order-2 md:order-1">
+              <h3 className="text-white text-lg font-semibold tracking-tight">
+                O faturamento chega pronto
+              </h3>
+              <p className="mt-3 text-[#8b8b96] text-[13px] leading-relaxed">
+                Cada recebimento liquidado na conta do escritório entra no cálculo da faixa. O
+                ranking nunca pede um número: ele soma o que já foi pago.
+              </p>
+              <p className="mt-4 text-[#6b6b78] text-[12px] leading-relaxed">
+                A integração lê apenas o valor e a data da liquidação. Nome do pagador, documento e
+                descrição da cobrança não saem do Asaas.
+              </p>
+            </div>
+            <div className="order-1 md:order-2 flex justify-center md:justify-end">
+              <PixReceipt />
+            </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
