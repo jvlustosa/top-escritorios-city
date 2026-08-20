@@ -1,78 +1,36 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { m } from 'framer-motion';
+import CountUp from './bits/CountUp';
 
 interface SocialProofCounterProps {
   total: number;
   verified: number;
 }
 
-function useCountUp(target: number, duration: number, delay: number = 0) {
-  const [count, setCount] = useState(0);
-  const frameRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (target === 0) return;
-
-    const timeout = setTimeout(() => {
-      const animate = (timestamp: number) => {
-        if (startTimeRef.current === null) {
-          startTimeRef.current = timestamp;
-        }
-
-        const elapsed = timestamp - startTimeRef.current;
-        const progress = Math.min(elapsed / duration, 1);
-
-        // Ease out cubic
-        const eased = 1 - Math.pow(1 - progress, 3);
-        setCount(Math.floor(eased * target));
-
-        if (progress < 1) {
-          frameRef.current = requestAnimationFrame(animate);
-        } else {
-          setCount(target);
-        }
-      };
-
-      frameRef.current = requestAnimationFrame(animate);
-    }, delay);
-
-    return () => {
-      clearTimeout(timeout);
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current);
-      }
-    };
-  }, [target, duration, delay]);
-
-  return count;
-}
-
 export default function SocialProofCounter({ total, verified }: SocialProofCounterProps) {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    // Small delay before fade in so it doesn't compete with initial render
-    const t = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(t);
-  }, []);
-
-  const totalCount = useCountUp(total, 1500, 400);
-  const verifiedCount = useCountUp(verified, 1200, 500);
-
   return (
-    <div
-      className="absolute bottom-4 left-5 z-10 pointer-events-none transition-opacity duration-700"
-      style={{ opacity: visible ? 1 : 0 }}
+    <m.div
+      className="absolute bottom-4 left-5 z-10 pointer-events-none"
+      initial={{ opacity: 0, y: 10, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      transition={{ duration: 0.7, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div className="px-3 py-1.5 bg-black/70 backdrop-blur-sm rounded-full border border-[#222]">
-        <p className="text-[#999] text-xs tabular-nums">
-          <span className="text-white font-medium">{totalCount}</span> escritórios
-          <span className="text-[#555] mx-1.5">·</span>
-          <span className="text-emerald-400 font-medium">{verifiedCount}</span> verificados
+      <div className="glass rounded-full px-3.5 py-1.5 shadow-elevated">
+        <p className="text-[13px] text-[#8b8b96] flex items-center gap-1.5">
+          <CountUp to={total} duration={1500} delay={400} className="text-white font-medium" />
+          <span>escritórios</span>
+
+          <span className="mx-0.5 h-3 w-px bg-white/10" />
+
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping motion-reduce:hidden" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          </span>
+          <CountUp to={verified} duration={1200} delay={500} className="text-emerald-400 font-medium" />
+          <span>verificados</span>
         </p>
       </div>
-    </div>
+    </m.div>
   );
 }

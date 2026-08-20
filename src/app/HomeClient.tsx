@@ -3,10 +3,17 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { mockOffices, rankOffices, RankedOffice } from '@/data/mock-offices';
 import OfficeSidebar from '@/components/OfficeSidebar';
 import MobileCardGrid from '@/components/MobileCardGrid';
 import SocialProofCounter from '@/components/SocialProofCounter';
+import Aurora from '@/components/bits/Aurora';
+import Particles from '@/components/bits/Particles';
+import ShinyText from '@/components/bits/ShinyText';
+import BlurText from '@/components/bits/BlurText';
+import Magnetic from '@/components/bits/Magnetic';
+import SpotlightCard from '@/components/bits/SpotlightCard';
 
 function MonitorIcon({ className }: { className?: string }) {
   return (
@@ -30,11 +37,12 @@ function MonitorIcon({ className }: { className?: string }) {
 function DesktopMapNotice() {
   return (
     <div className="px-4 pt-2 pb-1 shrink-0">
-      <div className="flex items-start gap-3 rounded-lg border border-[#222] bg-[#0a0a0a] px-3 py-3">
-        <MonitorIcon className="w-9 h-9 text-[#5c5c5c] shrink-0 mt-0.5" />
-        <div>
+      <div className="relative flex items-start gap-3 rounded-lg glass px-3 py-3 overflow-hidden">
+        <Aurora intensity={0.6} />
+        <MonitorIcon className="relative w-9 h-9 text-[#6b6b78] shrink-0 mt-0.5" />
+        <div className="relative">
           <p className="text-white text-xs font-medium tracking-wide">Mapa em 3D — só no computador</p>
-          <p className="text-[#666] text-[11px] leading-snug mt-1">
+          <p className="text-[#6b6b78] text-[11px] leading-snug mt-1">
             Abra esta página no desktop para explorar a cidade interativa. Abaixo você navega a lista no celular.
           </p>
         </div>
@@ -42,6 +50,9 @@ function DesktopMapNotice() {
     </div>
   );
 }
+
+/** Skyline heights for the loading silhouette — fixed so it renders identically on every load. */
+const SKYLINE = [3, 5, 4, 7, 3, 6, 4, 5, 8, 3, 4, 6, 5, 3, 7, 4];
 
 function CityLoadingScreen({ isReady }: { isReady: boolean }) {
   const [progress, setProgress] = useState(0);
@@ -64,65 +75,72 @@ function CityLoadingScreen({ isReady }: { isReady: boolean }) {
     if (!isReady) return;
     if (intervalRef.current) clearInterval(intervalRef.current);
 
-    // Animate from current progress to 100 fast
     const rush = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(rush);
-          return 100;
-        }
+        if (prev >= 100) { clearInterval(rush); return 100; }
         return Math.min(prev + 8, 100);
       });
     }, 20);
 
-    // Fade out after reaching 100%
-    const fadeTimer = setTimeout(() => setVisible(false), 400);
-
+    const fadeTimer = setTimeout(() => setVisible(false), 500);
     return () => { clearInterval(rush); clearTimeout(fadeTimer); };
   }, [isReady]);
 
-  if (!visible) return null;
-
   return (
-    <div
-      className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black overflow-hidden"
-      style={{
-        opacity: isReady && progress >= 100 ? 0 : 1,
-        transition: 'opacity 0.3s ease-out',
-        pointerEvents: isReady ? 'none' : 'auto',
-      }}
-    >
-      {/* Animated skyline silhouette */}
-      <div className="flex items-end gap-[3px] mb-8">
-        {[3, 5, 4, 7, 3, 6, 4, 5, 8, 3, 4, 6, 5, 3, 7, 4].map((h, i) => (
-          <div
-            key={i}
-            className="rounded-t-sm transition-all duration-500"
-            style={{
-              width: `${6 + (i % 3) * 2}px`,
-              height: `${h * 8}px`,
-              backgroundColor: (i / 16) * 100 < progress ? '#333' : '#111',
-              transform: (i / 16) * 100 < progress ? 'scaleY(1)' : 'scaleY(0.3)',
-              transformOrigin: 'bottom',
-              transitionDelay: `${i * 50}ms`,
-            }}
-          />
-        ))}
-      </div>
+    <AnimatePresence>
+      {visible && (
+        <m.div
+          className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black overflow-hidden grain"
+          style={{ pointerEvents: isReady ? 'none' : 'auto' }}
+          initial={{ opacity: 1 }}
+          exit={{ opacity: 0, filter: 'blur(12px)', scale: 1.04 }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <Aurora />
+          <Particles className="absolute inset-0 h-full w-full" count={60} />
 
-      {/* Progress bar */}
-      <div className="w-48 h-[2px] bg-[#1a1a1a] rounded-full overflow-hidden mb-3">
-        <div
-          className="h-full bg-white/60 rounded-full transition-all duration-150 ease-out"
-          style={{ width: `${Math.min(progress, 100)}%` }}
-        />
-      </div>
+          {/* Skyline silhouette — bars light up as progress advances */}
+          <div className="relative flex items-end gap-[3px] mb-9">
+            {SKYLINE.map((h, i) => {
+              const lit = (i / SKYLINE.length) * 100 < progress;
+              return (
+                <div
+                  key={i}
+                  className="rounded-t-sm transition-all duration-700 ease-out-expo"
+                  style={{
+                    width: `${6 + (i % 3) * 2}px`,
+                    height: `${h * 8}px`,
+                    background: lit
+                      ? 'linear-gradient(to top, #2a2a34 0%, #6f7a88 70%, #c9d2dd 100%)'
+                      : '#0e0e12',
+                    boxShadow: lit ? '0 0 18px -6px rgba(168,198,255,0.55)' : 'none',
+                    transform: lit ? 'scaleY(1)' : 'scaleY(0.28)',
+                    transformOrigin: 'bottom',
+                    transitionDelay: `${i * 45}ms`,
+                  }}
+                />
+              );
+            })}
+          </div>
 
-      {/* Loading text */}
-      <p className="text-[#555] text-xs tracking-widest uppercase">
-        Construindo a cidade
-      </p>
-    </div>
+          {/* Progress rail */}
+          <div className="relative w-56 h-[2px] bg-white/[0.07] rounded-full overflow-hidden mb-4">
+            <m.div
+              className="h-full rounded-full bg-gradient-to-r from-[#7d8794] via-white to-[#7d8794]"
+              animate={{ width: `${Math.min(progress, 100)}%` }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            />
+          </div>
+
+          <p className="relative text-[11px] tracking-[0.22em] uppercase">
+            <ShinyText speed={3}>Construindo a cidade</ShinyText>
+          </p>
+          <p className="relative text-[#3a3a46] text-[10px] tabular-nums mt-2">
+            {Math.min(Math.round(progress), 100)}%
+          </p>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -139,41 +157,94 @@ function WelcomeToast() {
     const newSlug = searchParams.get('new');
     if (newSlug) {
       setShowToast(true);
-      // Clean the URL without triggering navigation
       const url = new URL(window.location.href);
       url.searchParams.delete('new');
       window.history.replaceState({}, '', url.pathname + (url.search || ''));
-      // Auto-dismiss after 5 seconds
       const timer = setTimeout(() => setShowToast(false), 5000);
       return () => clearTimeout(timer);
     }
   }, [searchParams]);
 
-  if (!showToast) return null;
-
   return (
-    <div className="absolute top-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
-      <div className="mt-4 mx-4 px-5 py-3 bg-white text-black text-sm font-medium flex items-center gap-4 pointer-events-auto max-w-lg w-full">
-        <span className="flex-1">
-          Seu escritório foi adicionado! Verifique para subir no ranking.
-        </span>
-        <button
-          onClick={() => setShowToast(false)}
-          className="text-[#555] hover:text-black transition-colors text-xs uppercase tracking-widest flex-shrink-0"
-        >
-          Fechar
-        </button>
-      </div>
-    </div>
+    <AnimatePresence>
+      {showToast && (
+        <div className="absolute top-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
+          <m.div
+            className="mt-4 mx-4 max-w-lg w-full pointer-events-auto rounded-lg overflow-hidden shadow-floating"
+            initial={{ opacity: 0, y: -24, filter: 'blur(8px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -16, filter: 'blur(8px)' }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <div className="h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
+            <div className="glass-strong px-5 py-3.5 flex items-center gap-4">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 border border-emerald-500/25">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span className="flex-1 text-white text-sm">
+                Seu escritório foi adicionado! Verifique para subir no ranking.
+              </span>
+              <button
+                onClick={() => setShowToast(false)}
+                className="text-[#6b6b78] hover:text-white transition-colors text-[10px] uppercase tracking-widest flex-shrink-0"
+              >
+                Fechar
+              </button>
+            </div>
+          </m.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }
 
+const TIME_MODES = ['auto', 'day', 'night'] as const;
+type TimeMode = (typeof TIME_MODES)[number];
+
+const TIME_MODE_LABEL: Record<TimeMode, string> = {
+  auto: 'Automático',
+  day: 'Dia',
+  night: 'Noite',
+};
+
+function TimeModeIcon({ mode }: { mode: TimeMode }) {
+  if (mode === 'auto') {
+    return (
+      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+      </svg>
+    );
+  }
+  if (mode === 'day') {
+    return (
+      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  );
+}
+
+const G10_FEATURES = [
+  { title: 'IA Jurídica', desc: 'Pesquisa e análise automatizada' },
+  { title: 'Dashboard', desc: 'Métricas e KPIs em tempo real' },
+  { title: 'Automação', desc: 'Petições e documentos inteligentes' },
+  { title: 'Mentoria', desc: 'Acesso a advogados de elite' },
+];
+
 export default function HomeClient() {
   const router = useRouter();
+  const reduced = useReducedMotion();
   const [offices] = useState<RankedOffice[]>(() => rankOffices(mockOffices));
   const [selectedOffice, setSelectedOffice] = useState<RankedOffice | null>(null);
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
-  const [timeMode, setTimeMode] = useState<'auto' | 'day' | 'night'>('auto');
+  const [timeMode, setTimeMode] = useState<TimeMode>('auto');
   const [hasInteracted, setHasInteracted] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [showHelicopterModal, setShowHelicopterModal] = useState(false);
@@ -198,6 +269,16 @@ export default function HomeClient() {
     return () => window.removeEventListener('resize', check);
   }, []);
 
+  // Escape closes the partner modal
+  useEffect(() => {
+    if (!showHelicopterModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowHelicopterModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showHelicopterModal]);
+
   function handleSelectOffice(office: RankedOffice) {
     setSelectedOffice(office);
     setHasInteracted(true);
@@ -205,66 +286,82 @@ export default function HomeClient() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-black">
-      {/* Welcome toast — wrapped in Suspense as required by Next.js 14 for useSearchParams */}
       <Suspense fallback={null}>
         <WelcomeToast />
       </Suspense>
 
-      {/* Header — minimal floating elements */}
+      {/* ── Floating header ── */}
       <div className="absolute top-0 left-0 right-0 z-10 p-4 pointer-events-none">
-        <div className="flex items-start justify-between">
-          <div className="pointer-events-auto flex items-center gap-3">
-            <h1 className="text-white text-base font-semibold tracking-tight drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
-              top<span className="text-[#999]">.escritorio</span><span className="text-[#ccc]">.ai</span>
+        <div className="flex items-start justify-between gap-3">
+          <m.div
+            className="pointer-events-auto flex items-center gap-3"
+            initial={reduced ? false : { opacity: 0, y: -10, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <h1 className="text-base font-semibold tracking-tight">
+              <span className="text-chrome">top</span>
+              <span className="text-[#8b8b96]">.escritorio</span>
+              <span className="text-[#c4c4cc]">.ai</span>
             </h1>
             <a
               href="https://chatjuridico.com.br?utm_source=top_escritorio&utm_medium=header&utm_campaign=brand_badge"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-black/40 backdrop-blur-sm border border-white/[0.1] rounded-full hover:bg-black/60 transition-all group"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 glass rounded-full hover:bg-white/[0.08] transition-all duration-200 group"
             >
               <img src="/brands/chat-juridico-icon-white.svg" alt="" className="h-3 w-3 opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[9px] text-[#aaa] group-hover:text-white transition-colors tracking-wide uppercase">
-                por <span className="text-white/80 group-hover:text-white font-medium">ChatJuridico</span>
+              <span className="text-[9px] text-[#9a9aa6] group-hover:text-white transition-colors tracking-wide uppercase">
+                por <span className="text-white/90 font-medium">ChatJuridico</span>
               </span>
             </a>
-          </div>
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <div className="flex items-center bg-black/40 backdrop-blur-sm border border-white/[0.1] rounded overflow-hidden">
-              {(['auto', 'day', 'night'] as const).map((mode) => (
+          </m.div>
+
+          <m.div
+            className="flex items-center gap-2 pointer-events-auto"
+            initial={reduced ? false : { opacity: 0, y: -10, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {/* Segmented control — equal columns so the pill can slide by whole
+                multiples of its own width (no layout animation needed) */}
+            <div className="relative grid grid-cols-3 glass rounded-md p-0.5">
+              <m.span
+                aria-hidden
+                className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[5px] bg-white/[0.14] border border-white/[0.08]"
+                animate={{ x: `${TIME_MODES.indexOf(timeMode) * 100}%` }}
+                transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+              />
+              {TIME_MODES.map((mode) => (
                 <button
                   key={mode}
                   onClick={() => setTimeMode(mode)}
-                  className={`px-2 py-1.5 transition-colors ${
-                    timeMode === mode
-                      ? 'bg-white/[0.15] text-white'
-                      : 'text-[#888] hover:text-[#ccc] hover:bg-white/[0.05]'
+                  className={`relative flex items-center justify-center px-2 py-1.5 rounded-[5px] transition-colors duration-200 ${
+                    timeMode === mode ? 'text-white' : 'text-[#7a7a86] hover:text-[#c4c4cc]'
                   }`}
-                  title={mode === 'auto' ? 'Automático' : mode === 'day' ? 'Dia' : 'Noite'}
+                  title={TIME_MODE_LABEL[mode]}
+                  aria-label={TIME_MODE_LABEL[mode]}
+                  aria-pressed={timeMode === mode}
                 >
-                  {mode === 'auto' ? (
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-                    </svg>
-                  ) : mode === 'day' ? (
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                    </svg>
-                  ) : (
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                    </svg>
-                  )}
+                  <TimeModeIcon mode={mode} />
                 </button>
               ))}
             </div>
-            <a
-              href="/register"
-              className="px-3 py-1.5 bg-white text-black text-[11px] font-medium rounded hover:bg-[#e0e0e0] transition-colors"
-            >
-              Registrar
-            </a>
-          </div>
+
+            <Magnetic strength={4}>
+              <a
+                href="/register"
+                className="relative inline-flex items-center px-3.5 py-1.5 bg-white text-black text-[11px] font-semibold rounded-md overflow-hidden group"
+              >
+                {/* Sheen sweep on hover */}
+                <span
+                  aria-hidden
+                  className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-black/10 to-transparent motion-reduce:hidden"
+                />
+                <span className="relative">Registrar</span>
+              </a>
+            </Magnetic>
+          </m.div>
         </div>
       </div>
 
@@ -281,135 +378,175 @@ export default function HomeClient() {
       ) : (
         <>
           <CityLoadingScreen isReady={sceneReady} />
-          <CityScene offices={offices} onSelectOffice={handleSelectOffice} onHelicopterClick={() => setShowHelicopterModal(true)} timeOverride={timeMode} onReady={handleSceneReady} />
+          <CityScene
+            offices={offices}
+            onSelectOffice={handleSelectOffice}
+            onHelicopterClick={() => setShowHelicopterModal(true)}
+            timeOverride={timeMode}
+            onReady={handleSceneReady}
+          />
         </>
       )}
 
-      {/* Hint — fades after first click */}
-      {isMobile === false && !hasInteracted && !selectedOffice && (
-        <div className="absolute bottom-14 left-0 right-0 z-10 flex justify-center pointer-events-none">
-          <p className="text-[#666] text-xs bg-black/60 backdrop-blur-sm px-4 py-2 rounded-full border border-[#222] animate-pulse">
-            Clique em um predio para ver detalhes
-          </p>
-        </div>
-      )}
+      {/* ── Hint — fades after first click ── */}
+      <AnimatePresence>
+        {isMobile === false && !hasInteracted && !selectedOffice && (
+          <m.div
+            className="absolute bottom-14 left-0 right-0 z-10 flex justify-center pointer-events-none"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.4, delay: 0.6 }}
+          >
+            <div className="glass rounded-full px-4 py-2 text-xs">
+              <ShinyText speed={4}>Clique em um prédio para ver detalhes</ShinyText>
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
 
-      <OfficeSidebar office={selectedOffice} onClose={() => setSelectedOffice(null)} allOffices={offices} />
+      <OfficeSidebar
+        office={selectedOffice}
+        onClose={() => setSelectedOffice(null)}
+        allOffices={offices}
+      />
 
-      {/* Ghost Building CTA */}
-      <a
-        href="/register"
-        className="fixed bottom-[70px] right-5 z-20 flex items-center gap-3 px-4 py-3 bg-black/70 border border-white/[0.08] backdrop-blur-sm rounded-lg hover:bg-black/80 hover:border-white/[0.15] transition-all group"
+      {/* ── Ghost building CTA ── */}
+      <m.div
+        className="fixed bottom-[70px] right-5 z-20"
+        initial={reduced ? false : { opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
       >
-        {/* Building silhouette icon */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="28"
-          viewBox="0 0 24 28"
-          fill="none"
-          className="opacity-30 group-hover:opacity-50 transition-opacity"
-        >
-          <rect x="4" y="6" width="16" height="22" rx="1" fill="white" fillOpacity="0.15" stroke="white" strokeOpacity="0.2" strokeWidth="1" strokeDasharray="3 2" />
-          <rect x="7" y="10" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.1" />
-          <rect x="14" y="10" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.1" />
-          <rect x="7" y="16" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.1" />
-          <rect x="14" y="16" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.1" />
-          <rect x="10" y="22" width="4" height="6" rx="0.5" fill="white" fillOpacity="0.1" />
-        </svg>
-        <span className="text-[#666] text-xs group-hover:text-[#999] transition-colors leading-snug">
-          Seu escritório<br />poderia estar aqui
-        </span>
-      </a>
+        <SpotlightCard radius={220} className="rounded-lg glass hover:border-white/20 transition-colors duration-300">
+          <a href="/register" className="flex items-center gap-3 px-4 py-3 group">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="28"
+              viewBox="0 0 24 28"
+              fill="none"
+              className="opacity-40 group-hover:opacity-80 transition-opacity duration-300 motion-safe:animate-float"
+            >
+              <rect x="4" y="6" width="16" height="22" rx="1" fill="white" fillOpacity="0.15" stroke="white" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="3 2" />
+              <rect x="7" y="10" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.12" />
+              <rect x="14" y="10" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.12" />
+              <rect x="7" y="16" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.12" />
+              <rect x="14" y="16" width="3" height="3" rx="0.5" fill="white" fillOpacity="0.12" />
+              <rect x="10" y="22" width="4" height="6" rx="0.5" fill="white" fillOpacity="0.12" />
+            </svg>
+            <span className="text-[#7a7a86] text-xs group-hover:text-[#c4c4cc] transition-colors leading-snug">
+              Seu escritório<br />poderia estar aqui
+            </span>
+          </a>
+        </SpotlightCard>
+      </m.div>
 
       <SocialProofCounter
         total={offices.length}
         verified={offices.filter((f) => f.verified).length}
       />
 
-      {/* ─── Adv10x / G10 Helicopter Modal ─── */}
-      {showHelicopterModal && (
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm"
-          onClick={() => setShowHelicopterModal(false)}
-        >
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-          <div
-            className="relative w-full max-w-lg mx-4 bg-gradient-to-b from-[#0e1117] to-[#0a0a0a] border border-[#1e2a3a] rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      {/* ─── Adv10x / G10 partner modal ─── */}
+      <AnimatePresence>
+        {showHelicopterModal && (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+          <m.div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+            onClick={() => setShowHelicopterModal(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
           >
-            {/* Accent top bar */}
-            <div className="h-1 bg-gradient-to-r from-[#7BA7C9] via-[#5b8fb9] to-[#7BA7C9]" />
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+            <m.div
+              className="relative w-full max-w-lg bg-ink-900 border border-[#1e2a3a] rounded-2xl overflow-hidden shadow-floating grain"
+              onClick={(e) => e.stopPropagation()}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.96, filter: 'blur(10px)' }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97, filter: 'blur(8px)' }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            >
+              {/* Accent rail */}
+              <div className="h-[3px] bg-gradient-to-r from-transparent via-[#7BA7C9] to-transparent bg-[length:200%_auto] animate-gradient-pan" />
 
-            <div className="p-8">
-              {/* Close */}
-              <button
-                onClick={() => setShowHelicopterModal(false)}
-                className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 border border-white/10 text-[#666] hover:text-white hover:bg-white/10 transition-colors"
-                aria-label="Fechar"
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-              </button>
+              <Aurora intensity={0.5} />
 
-              {/* Logo area */}
-              <div className="flex items-center gap-4 mb-6">
-                <div className="w-14 h-14 rounded-xl bg-[#7BA7C9]/10 border border-[#7BA7C9]/20 flex items-center justify-center">
-                  <span className="text-[#7BA7C9] font-bold text-lg tracking-tight">G10</span>
-                </div>
-                <div>
-                  <h2 className="text-white text-xl font-bold tracking-tight">Advogado 10x</h2>
-                  <p className="text-[#7BA7C9] text-sm font-medium">by G10 Advogados</p>
-                </div>
-              </div>
+              <div className="relative p-8">
+                <button
+                  onClick={() => setShowHelicopterModal(false)}
+                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full glass text-[#6b6b78] hover:text-white hover:bg-white/[0.1] transition-all duration-200 hover:rotate-90"
+                  aria-label="Fechar"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                </button>
 
-              {/* Description */}
-              <p className="text-[#999] text-sm leading-relaxed mb-6">
-                O programa <span className="text-white font-medium">Advogado 10x</span> transforma a prática jurídica com tecnologia de ponta,
-                inteligência artificial e automação. Multiplique sua produtividade por 10 e entregue resultados
-                extraordinários para seus clientes.
-              </p>
-
-              {/* Features */}
-              <div className="grid grid-cols-2 gap-3 mb-8">
-                {[
-                  { icon: '⚡', title: 'IA Jurídica', desc: 'Pesquisa e análise automatizada' },
-                  { icon: '📊', title: 'Dashboard', desc: 'Métricas e KPIs em tempo real' },
-                  { icon: '🤖', title: 'Automação', desc: 'Petições e documentos inteligentes' },
-                  { icon: '🏆', title: 'Mentoria', desc: 'Acesso a advogados de elite' },
-                ].map((f) => (
-                  <div key={f.title} className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                    <div className="text-lg mb-1">{f.icon}</div>
-                    <div className="text-white text-xs font-semibold mb-0.5">{f.title}</div>
-                    <div className="text-[#666] text-[11px]">{f.desc}</div>
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-14 h-14 rounded-xl bg-[#7BA7C9]/10 border border-[#7BA7C9]/25 flex items-center justify-center shadow-[0_0_28px_-8px_rgba(123,167,201,0.6)]">
+                    <span className="text-[#7BA7C9] font-bold text-lg tracking-tight">G10</span>
                   </div>
-                ))}
-              </div>
+                  <div>
+                    <BlurText
+                      as="h2"
+                      text="Advogado 10x"
+                      className="text-white text-xl font-bold tracking-tight"
+                    />
+                    <p className="text-[#7BA7C9] text-sm font-medium">by G10 Advogados</p>
+                  </div>
+                </div>
 
-              {/* CTAs */}
-              <div className="flex gap-3">
-                <a
-                  href="https://g10advogados.com.br"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-3 bg-[#7BA7C9] hover:bg-[#8fb8d6] text-black text-sm font-semibold text-center rounded-lg transition-colors"
-                >
-                  Conhecer o G10
-                </a>
-                <a
-                  href="https://instagram.com/g10advogado10x"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-3 bg-white/[0.06] hover:bg-white/[0.1] text-white text-sm font-medium text-center rounded-lg border border-white/[0.08] transition-colors"
-                >
-                  Seguir @advogado10x
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                <p className="text-[#9a9aa6] text-sm leading-relaxed mb-6">
+                  O programa <span className="text-white font-medium">Advogado 10x</span> transforma a prática jurídica com tecnologia de ponta,
+                  inteligência artificial e automação. Multiplique sua produtividade por 10 e entregue resultados
+                  extraordinários para seus clientes.
+                </p>
 
+                <div className="grid grid-cols-2 gap-3 mb-8">
+                  {G10_FEATURES.map((f, i) => (
+                    <m.div
+                      key={f.title}
+                      initial={reduced ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.4, delay: 0.12 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <SpotlightCard
+                        spotlightColor="123, 167, 201"
+                        radius={180}
+                        className="h-full rounded-lg bg-white/[0.03] border border-white/[0.07] hover:border-[#7BA7C9]/25 transition-colors duration-300"
+                      >
+                        <div className="p-3">
+                          <div className="text-white text-xs font-semibold mb-0.5">{f.title}</div>
+                          <div className="text-[#6b6b78] text-[11px] leading-snug">{f.desc}</div>
+                        </div>
+                      </SpotlightCard>
+                    </m.div>
+                  ))}
+                </div>
+
+                <div className="flex gap-3">
+                  <a
+                    href="https://g10advogados.com.br"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-3 bg-[#7BA7C9] hover:bg-[#8fb8d6] text-black text-sm font-semibold text-center rounded-lg transition-all duration-200 hover:-translate-y-px hover:shadow-[0_8px_24px_-8px_rgba(123,167,201,0.7)]"
+                  >
+                    Conhecer o G10
+                  </a>
+                  <a
+                    href="https://instagram.com/g10advogado10x"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-3 bg-white/[0.05] hover:bg-white/[0.1] text-white text-sm font-medium text-center rounded-lg border border-white/[0.08] hover:border-white/[0.16] transition-all duration-200"
+                  >
+                    Seguir @advogado10x
+                  </a>
+                </div>
+              </div>
+            </m.div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }
