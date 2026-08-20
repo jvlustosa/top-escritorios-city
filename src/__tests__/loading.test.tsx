@@ -1,8 +1,8 @@
 import { mockOffices, rankOffices, formatRevenueRange } from '@/data/mock-offices';
 
 describe('Mock data', () => {
-  test('has 45 offices', () => {
-    expect(mockOffices).toHaveLength(45);
+  test('has 46 offices', () => {
+    expect(mockOffices).toHaveLength(46);
   });
 
   test('every office has required fields', () => {
@@ -47,9 +47,10 @@ describe('rankOffices', () => {
     const ranked = rankOffices(mockOffices);
     const verified = ranked.filter((o) => o.rank !== null);
 
-    expect(verified.length).toBe(29);
+    expect(verified.length).toBe(mockOffices.filter((o) => o.verified).length);
     expect(verified[0].rank).toBe(1);
-    expect(verified[0].name).toBe('Koetz Advocacia');
+    // G10 is the featured office and carries the highest revenue_range top (3-5M)
+    expect(verified[0].name).toBe('G10 Advogados');
 
     // ranks are sequential
     verified.forEach((o, i) => {
