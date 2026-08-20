@@ -6,8 +6,13 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { mockOffices, rankOffices, RankedOffice } from '@/data/mock-offices';
 import OfficeSidebar from '@/components/OfficeSidebar';
-import MobileCardGrid from '@/components/MobileCardGrid';
 import SocialProofCounter from '@/components/SocialProofCounter';
+import SiteFooter from '@/components/SiteFooter';
+import StickyNav from '@/components/home/StickyNav';
+import StatsStrip from '@/components/home/StatsStrip';
+import RankingSection from '@/components/home/RankingSection';
+import HowItWorks from '@/components/home/HowItWorks';
+import RegisterCta from '@/components/home/RegisterCta';
 import Aurora from '@/components/bits/Aurora';
 import Particles from '@/components/bits/Particles';
 import ShinyText from '@/components/bits/ShinyText';
@@ -248,6 +253,7 @@ export default function HomeClient() {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [showHelicopterModal, setShowHelicopterModal] = useState(false);
+  const [heroPassed, setHeroPassed] = useState(false);
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   // Redirect first-time visitors to onboarding page
@@ -269,6 +275,14 @@ export default function HomeClient() {
     return () => window.removeEventListener('resize', check);
   }, []);
 
+  // The sticky nav only takes over once the hero is mostly behind us
+  useEffect(() => {
+    const onScroll = () => setHeroPassed(window.scrollY > window.innerHeight * 0.75);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   // Escape closes the partner modal
   useEffect(() => {
     if (!showHelicopterModal) return;
@@ -285,10 +299,15 @@ export default function HomeClient() {
   }
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-black">
+    <main id="topo" className="relative bg-black">
       <Suspense fallback={null}>
         <WelcomeToast />
       </Suspense>
+
+      <StickyNav visible={heroPassed} />
+
+      {/* ══════════════ Hero: the 3D city owns the first screen ══════════════ */}
+      <section className="relative h-[100svh] overflow-hidden">
 
       {/* ── Floating header ── */}
       <div className="absolute top-0 left-0 right-0 z-10 p-4 pointer-events-none">
@@ -369,10 +388,37 @@ export default function HomeClient() {
         // Initial render — matches server output, avoids hydration mismatch
         <CityLoadingScreen isReady={false} />
       ) : isMobile ? (
-        <div className="pt-20 h-full overflow-y-auto flex flex-col">
-          <DesktopMapNotice />
-          <div className="flex-1 min-h-0">
-            <MobileCardGrid offices={offices} onSelectOffice={handleSelectOffice} />
+        // No WebGL on phones: a typographic hero carries the first screen instead
+        <div className="relative h-full grain flex flex-col justify-center px-6 pt-20 pb-8">
+          <Aurora />
+          <Particles className="absolute inset-0 h-full w-full" count={30} />
+          <div className="relative">
+            <BlurText
+              as="h2"
+              text="Os escritórios mais digitais do Brasil"
+              className="text-white text-3xl font-semibold tracking-tight leading-[1.15]"
+            />
+            <p className="mt-4 text-[#9a9aa6] text-sm leading-relaxed">
+              Um ranking construído a partir de faturamento verificado na integração com o Asaas,
+              não de posição declarada.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a
+                href="#ranking"
+                className="px-5 py-2.5 bg-white text-black text-sm font-semibold rounded-md"
+              >
+                Ver o ranking
+              </a>
+              <a
+                href="/register"
+                className="px-5 py-2.5 rounded-md border border-line text-[#c4c4cc] text-sm font-medium"
+              >
+                Registrar
+              </a>
+            </div>
+          </div>
+          <div className="relative mt-9">
+            <DesktopMapNotice />
           </div>
         </div>
       ) : (
@@ -405,15 +451,9 @@ export default function HomeClient() {
         )}
       </AnimatePresence>
 
-      <OfficeSidebar
-        office={selectedOffice}
-        onClose={() => setSelectedOffice(null)}
-        allOffices={offices}
-      />
-
-      {/* ── Ghost building CTA ── */}
+      {/* ── Ghost building CTA — scoped to the hero so it does not trail the page ── */}
       <m.div
-        className="fixed bottom-[70px] right-5 z-20"
+        className="absolute bottom-[70px] right-5 z-20 hidden md:block"
         initial={reduced ? false : { opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
@@ -445,6 +485,40 @@ export default function HomeClient() {
       <SocialProofCounter
         total={offices.length}
         verified={offices.filter((f) => f.verified).length}
+      />
+
+      {/* ── Scroll cue ── */}
+      <a
+        href="#ranking"
+        className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 hidden md:flex flex-col items-center gap-1.5 text-[#5a5a66] hover:text-white transition-colors duration-200"
+        aria-label="Ir para o ranking"
+      >
+        <span className="text-[9px] uppercase tracking-[0.2em]">Ranking</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="motion-safe:animate-float">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </a>
+      </section>
+
+      {/* ══════════════════════ Site below the fold ══════════════════════ */}
+      <StatsStrip offices={offices} />
+
+      <RankingSection
+        offices={offices}
+        onSelectOffice={handleSelectOffice}
+        isMobile={isMobile === true}
+      />
+
+      <HowItWorks />
+
+      <RegisterCta />
+
+      <SiteFooter />
+
+      <OfficeSidebar
+        office={selectedOffice}
+        onClose={() => setSelectedOffice(null)}
+        allOffices={offices}
       />
 
       {/* ─── Adv10x / G10 partner modal ─── */}

@@ -110,6 +110,24 @@ The app loads framer-motion through `<MotionProvider>` (root layout) using
 - Fog: black, for depth
 - The scene owns its surface: no DOM particles or aurora on top of the canvas
 
+## Page Anatomy (home)
+
+The 3D city is the differentiator, so it owns the first screen. Everything that
+makes the product legible lives below it:
+
+1. Hero at `100svh`. Desktop renders the city with floating chrome; phones get a
+   typographic hero instead (no WebGL) plus the desktop-only notice.
+2. Sticky nav fades in only after the hero is 75% scrolled past
+3. Stats strip, every figure derived from the office list
+4. Ranking verificado (Top 10, expandable)
+5. Como funciona (three verification steps)
+6. CTA de registro
+7. `<SiteFooter />`
+
+Hero-scoped overlays (hint, ghost building, social proof, scroll cue) are
+`absolute` inside the hero, never `fixed` - a fixed badge trailing the whole
+page reads as an ad.
+
 ## Page Anatomy (office profile)
 
 A firm profile is a **website**, not a link list. Required order:
